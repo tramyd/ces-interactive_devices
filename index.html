@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Constellations</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;1,300;0,400;1,400&display=swap");
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background: #05081a;
+        overflow: hidden;
+        width: 100vw;
+        height: 100vh;
+        font-family: "Cormorant Garamond", serif;
+      }
+
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* ── Connect overlay ── */
+      #overlay {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 100;
+        background: rgba(5, 8, 26, 0.88);
+        backdrop-filter: blur(10px);
+        transition: opacity 0.9s ease;
+      }
+      #overlay.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #overlay h1 {
+        font-size: clamp(2rem, 5vw, 3.2rem);
+        font-weight: 300;
+        font-style: italic;
+        color: #c8d8ff;
+        letter-spacing: 0.1em;
+        margin-bottom: 0.4rem;
+      }
+      #overlay p {
+        font-size: 1rem;
+        font-weight: 300;
+        color: rgba(180, 200, 255, 0.5);
+        letter-spacing: 0.14em;
+        margin-bottom: 2.5rem;
+      }
+
+      .btn {
+        background: rgba(180, 200, 255, 0.08);
+        border: 1px solid rgba(180, 200, 255, 0.35);
+        color: #c8d8ff;
+        font-family: "Cormorant Garamond", serif;
+        font-size: 0.9rem;
+        font-weight: 300;
+        letter-spacing: 0.22em;
+        padding: 0.85rem 2.2rem;
+        cursor: pointer;
+        border-radius: 2px;
+        transition:
+          background 0.25s,
+          transform 0.15s;
+        margin: 0.3rem;
+      }
+      .btn:hover {
+        background: rgba(180, 200, 255, 0.18);
+        transform: translateY(-1px);
+      }
+
+      #demo-btn {
+        margin-top: 0.8rem;
+        background: none;
+        border: none;
+        color: rgba(180, 200, 255, 0.4);
+        font-family: "Cormorant Garamond", serif;
+        font-size: 0.85rem;
+        font-style: italic;
+        letter-spacing: 0.1em;
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      #demo-btn:hover {
+        color: rgba(180, 200, 255, 0.75);
+      }
+
+      /* ── Status ── */
+      #status {
+        position: fixed;
+        top: 1.4rem;
+        right: 1.4rem;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        pointer-events: none;
+      }
+      #status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: rgba(180, 200, 255, 0.2);
+        transition: background 0.4s;
+      }
+      #status-dot.on {
+        background: #80c8a0;
+      }
+      #status-dot.flash {
+        animation: dp 0.35s ease;
+      }
+      @keyframes dp {
+        0% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(2.4);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+      #status-text {
+        font-size: 0.68rem;
+        letter-spacing: 0.16em;
+        color: rgba(180, 200, 255, 0.35);
+      }
+
+      /* ── Constellation name ── */
+      #con-name {
+        position: fixed;
+        bottom: 2.2rem;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: clamp(1.4rem, 3vw, 2rem);
+        font-weight: 300;
+        font-style: italic;
+        letter-spacing: 0.16em;
+        color: rgba(200, 220, 255, 0);
+        transition:
+          color 0.6s ease,
+          opacity 0.6s ease;
+        pointer-events: none;
+        white-space: nowrap;
+        z-index: 50;
+      }
+      #con-name.visible {
+        color: rgba(200, 220, 255, 0.72);
+      }
+
+      /* ── Pad hint ── */
+      #hint {
+        position: fixed;
+        bottom: 1rem;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 0.68rem;
+        letter-spacing: 0.18em;
+        color: rgba(180, 200, 255, 0.2);
+        pointer-events: none;
+        z-index: 50;
+      }
+
+      /* ── Nav arrows (keyboard / click fallback) ── */
+      #nav {
+        position: fixed;
+        bottom: 1.8rem;
+        z-index: 60;
+        display: flex;
+        gap: 1rem;
+        left: 50%;
+        transform: translateX(-50%);
+        opacity: 0;
+        pointer-events: none;
+      }
+      #nav.show {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .nav-btn {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        border: 1px solid rgba(180, 200, 255, 0.25);
+        background: rgba(180, 200, 255, 0.06);
+        color: rgba(180, 200, 255, 0.55);
+        font-size: 1.1rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s;
+      }
+      .nav-btn:hover {
+        background: rgba(180, 200, 255, 0.15);
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+
+    <div id="overlay">
+      <h1>the sky</h1>
+      <p>touch the pads to navigate the stars</p>
+      <button class="btn" id="connect-btn">CONNECT DEVICE</button>
+      <button id="demo-btn">or try demo mode →</button>
+    </div>
+
+    <div id="status">
+      <div id="status-dot"></div>
+      <span id="status-text">disconnected</span>
+    </div>
+
+    <div id="con-name"></div>
+    <div id="hint">← prev · next →</div>
+
+    <div id="nav">
+      <button class="nav-btn" id="prev-btn">←</button>
+      <button class="nav-btn" id="next-btn">→</button>
+    </div>
+
+    <script>
+      // ══════════════════════════════════════════════════
+      //  CANVAS
+      // ══════════════════════════════════════════════════
+      const canvas = document.getElementById("c");
+      const ctx = canvas.getContext("2d");
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      const W = () => canvas.width;
+      const H = () => canvas.height;
+
+      // ══════════════════════════════════════════════════
+      //  STAR FIELD
+      // ══════════════════════════════════════════════════
+      const starField = Array.from({ length: 220 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.35 + Math.random() * 1.1,
+        tw: Math.random() * Math.PI * 2,
+        ts: 0.0007 + Math.random() * 0.001,
+      }));
+
+      function drawStarField(t) {
+        starField.forEach((s) => {
+          const a = 0.28 + 0.22 * Math.sin(t * s.ts + s.tw);
+          ctx.fillStyle = `rgba(215,225,255,${a})`;
+          ctx.beginPath();
+          ctx.arc(s.x * W(), s.y * H(), s.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // ══════════════════════════════════════════════════
+      //  MILKY WAY
+      // ══════════════════════════════════════════════════
+      function drawMilkyWay() {
+        const g = ctx.createLinearGradient(W() * 0.05, 0, W() * 0.95, H());
+        g.addColorStop(0, "rgba(70,80,155,0)");
+        g.addColorStop(0.3, "rgba(70,80,155,0.07)");
+        g.addColorStop(0.5, "rgba(90,100,175,0.11)");
+        g.addColorStop(0.7, "rgba(70,80,155,0.07)");
+        g.addColorStop(1, "rgba(70,80,155,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W(), H());
+      }
+
+      // ══════════════════════════════════════════════════
+      //  SHOOTING STAR
+      // ══════════════════════════════════════════════════
+      let shoot = null;
+      let nextShoot = 3500;
+
+      function tickShoot(t) {
+        if (!shoot && t > nextShoot) {
+          shoot = {
+            x: Math.random() * W() * 0.65,
+            y: Math.random() * H() * 0.38,
+            born: t,
+            len: 75 + Math.random() * 55,
+            angle: 0.45 + Math.random() * 0.45,
+          };
+        }
+        if (!shoot) return;
+        const age = t - shoot.born,
+          dur = 480;
+        if (age > dur) {
+          shoot = null;
+          nextShoot = t + 2800 + Math.random() * 5000;
+          return;
+        }
+        const prog = age / dur;
+        const ex = shoot.x + Math.cos(shoot.angle) * shoot.len * prog;
+        const ey = shoot.y + Math.sin(shoot.angle) * shoot.len * prog;
+        const a = 1 - prog;
+        const g = ctx.createLinearGradient(shoot.x, shoot.y, ex, ey);
+        g.addColorStop(0, "rgba(255,255,255,0)");
+        g.addColorStop(0.6, `rgba(255,255,255,${a * 0.6})`);
+        g.addColorStop(1, `rgba(255,255,255,${a})`);
+        ctx.save();
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(shoot.x, shoot.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // ══════════════════════════════════════════════════
+      //  CONSTELLATIONS
+      // ══════════════════════════════════════════════════
+      const CONSTELLATIONS = [
+        {
+          name: "Orion",
+          color: [180, 210, 255],
+          cx: 0.2,
+          cy: 0.45,
+          stars: [
+            { id: "bel_l", dx: -0.1, dy: 0.0, size: 2.2 },
+            { id: "bel_m", dx: 0.0, dy: 0.0, size: 2.5 },
+            { id: "bel_r", dx: 0.1, dy: 0.0, size: 2.2 },
+            { id: "right_s", dx: 0.16, dy: -0.16, size: 3.0 },
+            { id: "left_s", dx: -0.16, dy: -0.16, size: 2.8 },
+            { id: "head", dx: 0.0, dy: -0.29, size: 2.0 },
+            { id: "right_f", dx: 0.2, dy: 0.18, size: 2.0 },
+            { id: "left_f", dx: -0.2, dy: 0.18, size: 2.0 },
+          ],
+          edges: [
+            ["bel_l", "bel_m"],
+            ["bel_m", "bel_r"],
+            ["bel_r", "right_s"],
+            ["bel_l", "left_s"],
+            ["right_s", "head"],
+            ["left_s", "head"],
+            ["bel_r", "right_f"],
+            ["bel_l", "left_f"],
+          ],
+        },
+        {
+          name: "Cassiopeia",
+          color: [255, 200, 155],
+          cx: 0.52,
+          cy: 0.2,
+          stars: [
+            { id: "a", dx: -0.18, dy: 0.07, size: 2.5 },
+            { id: "b", dx: -0.09, dy: -0.07, size: 2.2 },
+            { id: "c", dx: 0.0, dy: 0.04, size: 2.8 },
+            { id: "d", dx: 0.09, dy: -0.07, size: 2.2 },
+            { id: "e", dx: 0.18, dy: 0.05, size: 2.5 },
+          ],
+          edges: [
+            ["a", "b"],
+            ["b", "c"],
+            ["c", "d"],
+            ["d", "e"],
+          ],
+        },
+        {
+          name: "Ursa Minor",
+          color: [155, 230, 195],
+          cx: 0.76,
+          cy: 0.3,
+          stars: [
+            { id: "polaris", dx: 0.0, dy: -0.2, size: 3.2 },
+            { id: "a", dx: 0.07, dy: -0.12, size: 2.0 },
+            { id: "b", dx: 0.12, dy: -0.03, size: 2.2 },
+            { id: "c", dx: 0.09, dy: 0.07, size: 2.0 },
+            { id: "d", dx: -0.02, dy: 0.12, size: 2.0 },
+            { id: "e", dx: -0.12, dy: 0.07, size: 2.2 },
+            { id: "f", dx: -0.09, dy: -0.05, size: 2.0 },
+          ],
+          edges: [
+            ["polaris", "a"],
+            ["a", "b"],
+            ["b", "c"],
+            ["c", "d"],
+            ["d", "e"],
+            ["e", "f"],
+            ["f", "b"],
+          ],
+        },
+        {
+          name: "Lyra",
+          color: [230, 175, 255],
+          cx: 0.38,
+          cy: 0.62,
+          stars: [
+            { id: "vega", dx: 0.0, dy: -0.12, size: 3.4 },
+            { id: "a", dx: -0.09, dy: 0.0, size: 2.0 },
+            { id: "b", dx: 0.09, dy: 0.0, size: 2.0 },
+            { id: "c", dx: -0.06, dy: 0.12, size: 2.0 },
+            { id: "d", dx: 0.06, dy: 0.12, size: 2.0 },
+          ],
+          edges: [
+            ["vega", "a"],
+            ["vega", "b"],
+            ["a", "b"],
+            ["a", "c"],
+            ["b", "d"],
+            ["c", "d"],
+          ],
+        },
+        {
+          name: "Scorpius",
+          color: [255, 155, 135],
+          cx: 0.78,
+          cy: 0.65,
+          stars: [
+            { id: "ant", dx: 0.0, dy: -0.22, size: 3.2 },
+            { id: "a", dx: 0.05, dy: -0.14, size: 2.0 },
+            { id: "b", dx: 0.08, dy: -0.05, size: 2.0 },
+            { id: "c", dx: 0.07, dy: 0.04, size: 2.0 },
+            { id: "d", dx: 0.04, dy: 0.12, size: 2.0 },
+            { id: "e", dx: 0.0, dy: 0.18, size: 2.2 },
+            { id: "f", dx: -0.05, dy: 0.22, size: 2.0 },
+            { id: "g", dx: -0.07, dy: 0.16, size: 2.0 },
+            { id: "h", dx: -0.03, dy: 0.09, size: 2.0 },
+          ],
+          edges: [
+            ["ant", "a"],
+            ["a", "b"],
+            ["b", "c"],
+            ["c", "d"],
+            ["d", "e"],
+            ["e", "f"],
+            ["f", "g"],
+            ["g", "h"],
+          ],
+        },
+        {
+          name: "Cygnus",
+          color: [200, 235, 255],
+          cx: 0.28,
+          cy: 0.22,
+          stars: [
+            { id: "deneb", dx: 0.0, dy: -0.18, size: 3.2 },
+            { id: "a", dx: 0.0, dy: -0.06, size: 2.0 },
+            { id: "b", dx: 0.0, dy: 0.06, size: 2.4 },
+            { id: "c", dx: 0.0, dy: 0.18, size: 2.0 },
+            { id: "l", dx: -0.14, dy: 0.06, size: 2.0 },
+            { id: "r", dx: 0.14, dy: 0.06, size: 2.0 },
+          ],
+          edges: [
+            ["deneb", "a"],
+            ["a", "b"],
+            ["b", "c"],
+            ["b", "l"],
+            ["b", "r"],
+          ],
+        },
+      ];
+
+      const state = CONSTELLATIONS.map(() => ({
+        lineAlpha: 0,
+        dotAlpha: 0,
+        edgeTimers: [],
+        activatedFrame: undefined,
+      }));
+
+      let currentIndex = 0;
+      let frameCount = 0;
+
+      function getStarPos(con, id) {
+        const s = con.stars.find((s) => s.id === id);
+        if (!s) return null;
+        return { x: (con.cx + s.dx) * W(), y: (con.cy + s.dy) * H() };
+      }
+
+      // ── Draw one constellation ────────────────────────
+      function drawConstellation(con, st) {
+        if (st.lineAlpha < 0.005 && st.dotAlpha < 0.005) return;
+        const [r, g, b] = con.color;
+
+        con.edges.forEach((edge, ei) => {
+          const prog = st.edgeTimers[ei] || 0;
+          if (prog <= 0) return;
+          const pa = getStarPos(con, edge[0]);
+          const pb = getStarPos(con, edge[1]);
+          if (!pa || !pb) return;
+          const ex = pa.x + (pb.x - pa.x) * Math.min(prog, 1);
+          const ey = pa.y + (pb.y - pa.y) * Math.min(prog, 1);
+          ctx.save();
+          ctx.globalAlpha = st.lineAlpha * 0.55;
+          ctx.strokeStyle = `rgb(${r},${g},${b})`;
+          ctx.lineWidth = 1.0;
+          ctx.setLineDash([4, 5]);
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        });
+
+        con.stars.forEach((s) => {
+          const pos = getStarPos(con, s.id);
+          const r2 = s.size;
+          ctx.save();
+          ctx.globalAlpha = st.dotAlpha * 0.4;
+          const glow = ctx.createRadialGradient(
+            pos.x,
+            pos.y,
+            0,
+            pos.x,
+            pos.y,
+            r2 * 5,
+          );
+          glow.addColorStop(0, `rgba(${r},${g},${b},1)`);
+          glow.addColorStop(1, `rgba(${r},${g},${b},0)`);
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, r2 * 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          ctx.globalAlpha = 0.35 + st.dotAlpha * 0.65;
+          ctx.fillStyle = `rgb(${Math.min(255, r + 55)},${Math.min(255, g + 55)},${Math.min(255, b + 55)})`;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, r2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        if (st.lineAlpha > 0.08) {
+          const anchor = getStarPos(con, con.stars[0].id);
+          ctx.save();
+          ctx.globalAlpha = st.lineAlpha * 0.65;
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.font = `300 12px 'Cormorant Garamond', serif`;
+          ctx.letterSpacing = "0.14em";
+          ctx.fillText(con.name.toLowerCase(), anchor.x + 10, anchor.y - 10);
+          ctx.restore();
+        }
+      }
+
+      // ── Animate state each frame ──────────────────────
+      const FADE_SPD = 0.04;
+      const EDGE_SPD = 0.06;
+      const EDGE_DELAY = 8;
+
+      function tickConstellations() {
+        frameCount++;
+        CONSTELLATIONS.forEach((con, i) => {
+          const st = state[i];
+          const isActive = i === currentIndex;
+          const target = isActive ? 1 : 0;
+
+          st.dotAlpha += (target - st.dotAlpha) * FADE_SPD;
+          st.lineAlpha += (target - st.lineAlpha) * (FADE_SPD * 0.8);
+
+          if (st.edgeTimers.length !== con.edges.length)
+            st.edgeTimers = new Array(con.edges.length).fill(0);
+
+          if (isActive) {
+            con.edges.forEach((_, ei) => {
+              if (st.edgeTimers[ei] < 1) {
+                const delay = ei * EDGE_DELAY;
+                if (frameCount >= (st.activatedFrame || 0) + delay)
+                  st.edgeTimers[ei] = Math.min(1, st.edgeTimers[ei] + EDGE_SPD);
+              }
+            });
+          } else {
+            con.edges.forEach((_, ei) => {
+              st.edgeTimers[ei] *= 0.88;
+            });
+            st.activatedFrame = undefined;
+          }
+        });
+      }
+
+      // ══════════════════════════════════════════════════
+      //  NAVIGATION
+      // ══════════════════════════════════════════════════
+      const conNameEl = document.getElementById("con-name");
+
+      function goTo(index) {
+        currentIndex =
+          ((index % CONSTELLATIONS.length) + CONSTELLATIONS.length) %
+          CONSTELLATIONS.length;
+        const st = state[currentIndex];
+        st.activatedFrame = frameCount;
+        st.edgeTimers = new Array(
+          CONSTELLATIONS[currentIndex].edges.length,
+        ).fill(0);
+        conNameEl.classList.remove("visible");
+        setTimeout(() => {
+          conNameEl.textContent = CONSTELLATIONS[currentIndex].name;
+          conNameEl.classList.add("visible");
+        }, 80);
+      }
+
+      function goNext() {
+        playSound("next");
+        goTo(currentIndex + 1);
+        flashDot();
+      }
+      function goPrev() {
+        playSound("prev");
+        goTo(currentIndex - 1);
+        flashDot();
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") goNext();
+        if (e.key === "ArrowLeft") goPrev();
+      });
+
+      document.getElementById("next-btn").addEventListener("click", goNext);
+      document.getElementById("prev-btn").addEventListener("click", goPrev);
+
+      // ══════════════════════════════════════════════════
+      //  WEB AUDIO
+      // ══════════════════════════════════════════════════
+      let audioCtx;
+      function ensureAudio() {
+        if (!audioCtx)
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      }
+
+      const CHORDS = [
+        [261.63, 329.63, 392.0, 523.25],
+        [293.66, 369.99, 440.0, 587.33],
+        [329.63, 415.3, 493.88, 659.25],
+        [349.23, 440.0, 523.25, 698.46],
+        [392.0, 493.88, 587.33, 783.99],
+        [440.0, 554.37, 659.25, 880.0],
+      ];
+
+      function playSound(direction) {
+        ensureAudio();
+        const t = audioCtx.currentTime;
+        const chord = CHORDS[currentIndex % CHORDS.length];
+        const order = direction === "next" ? [...chord] : [...chord].reverse();
+
+        order.forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          const start = t + i * 0.055;
+          gain.gain.setValueAtTime(0, start);
+          gain.gain.linearRampToValueAtTime(0.1, start + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 1.4);
+          osc.start(start);
+          osc.stop(start + 1.5);
+        });
+
+        const shimmer = audioCtx.createOscillator();
+        const shimGain = audioCtx.createGain();
+        shimmer.connect(shimGain);
+        shimGain.connect(audioCtx.destination);
+        shimmer.type = "sine";
+        shimmer.frequency.value = order[0] * 4;
+        shimGain.gain.setValueAtTime(0, t);
+        shimGain.gain.linearRampToValueAtTime(0.025, t + 0.06);
+        shimGain.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+        shimmer.start(t);
+        shimmer.stop(t + 1.0);
+      }
+
+      // ══════════════════════════════════════════════════
+      //  WEB SERIAL
+      // ══════════════════════════════════════════════════
+      const dot = document.getElementById("status-dot");
+      const statusTx = document.getElementById("status-text");
+      let serialBuf = "";
+
+      function flashDot() {
+        dot.classList.remove("flash");
+        void dot.offsetWidth;
+        dot.classList.add("flash");
+      }
+
+      async function connectSerial() {
+        if (!("serial" in navigator)) {
+          alert("Web Serial not supported. Use Chrome or Edge.");
+          return;
+        }
+        try {
+          const port = await navigator.serial.requestPort();
+          await port.open({ baudRate: 115200 });
+          dot.classList.add("on");
+          statusTx.textContent = "connected";
+          hideOverlay();
+          showNav(false);
+
+          const decoder = new TextDecoderStream();
+          port.readable.pipeTo(decoder.writable);
+          const reader = decoder.readable.getReader();
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            serialBuf += value;
+            const lines = serialBuf.split("\n");
+            serialBuf = lines.pop();
+            lines.forEach((line) => {
+              line = line.trim();
+              if (!line || line.startsWith("#")) return;
+              try {
+                const msg = JSON.parse(line);
+                flashDot();
+                if (msg.event === "NEXT") goNext();
+                if (msg.event === "PREV") goPrev();
+              } catch (e) {}
+            });
+          }
+        } catch (err) {
+          console.warn("Serial:", err);
+          dot.classList.remove("on");
+          statusTx.textContent = "disconnected";
+        }
+      }
+
+      // ══════════════════════════════════════════════════
+      //  DEMO MODE
+      // ══════════════════════════════════════════════════
+      function startDemo() {
+        hideOverlay();
+        showNav(true);
+        statusTx.textContent = "demo mode";
+      }
+
+      // ══════════════════════════════════════════════════
+      //  UI HELPERS
+      // ══════════════════════════════════════════════════
+      function hideOverlay() {
+        document.getElementById("overlay").classList.add("hidden");
+        ensureAudio();
+        goTo(0);
+      }
+      function showNav(show) {
+        document.getElementById("nav").classList.toggle("show", show);
+      }
+
+      document
+        .getElementById("connect-btn")
+        .addEventListener("click", connectSerial);
+      document.getElementById("demo-btn").addEventListener("click", startDemo);
+
+      // ══════════════════════════════════════════════════
+      //  RENDER LOOP
+      // ══════════════════════════════════════════════════
+      let t0 = null;
+
+      function frame(ts) {
+        if (!t0) t0 = ts;
+        const t = ts - t0;
+
+        ctx.fillStyle = "#05081a";
+        ctx.fillRect(0, 0, W(), H());
+
+        drawMilkyWay();
+        drawStarField(t);
+        tickShoot(t);
+        tickConstellations();
+        CONSTELLATIONS.forEach((con, i) => drawConstellation(con, state[i]));
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
